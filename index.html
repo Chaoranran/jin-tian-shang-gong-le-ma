@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>今天上工了吗</title>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #FAFBFC;
+  color: #2B2F35;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ===== App Container ===== */
+.app {
+  max-width: 600px;
+  margin: 0 auto;
+  height: 100vh;
+  background: #FFFFFF;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ===== Header ===== */
+.header {
+  flex-shrink: 0;
+  background: #FFFFFF;
+  border-bottom: 1px solid #EAEDF2;
+  padding: 14px 16px 10px;
+}
+.header-title {
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #2B2F35;
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+.week-label {
+  text-align: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #636974;
+}
+.nav-btn {
+  background: #F1F4F7;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  color: #636974;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.nav-btn:hover { background: #EAEDF2; }
+.nav-btn:active { background: #9FB8C4; color: #FFFFFF; }
+.nav-btn.today {
+  background: #9FB8C4;
+  color: #FFFFFF;
+}
+
+/* ===== Bottom Bar ===== */
+.bottom-bar {
+  flex-shrink: 0;
+  border-top: 1px solid #EAEDF2;
+  background: #FFFFFF;
+  padding: 10px 16px 14px;
+}
+.nav-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* ===== Stats View ===== */
+.stats-view {
+  padding: 12px;
+}
+.stats-view.hidden { display: none; }
+.week-view.hidden { display: none; }
+.sv-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sv-month-label {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #2B2F35;
+  min-width: 110px;
+  text-align: center;
+}
+
+/* ===== Heatmap Colors ===== */
+.mc-day.hm-0 { background: #F1F4F7 !important; }
+.mc-day.hm-1 { background: rgba(173, 201, 185, 0.15) !important; }
+.mc-day.hm-2 { background: rgba(173, 201, 185, 0.3) !important; }
+.mc-day.hm-3 { background: rgba(173, 201, 185, 0.45) !important; }
+.mc-day.hm-4 { background: rgba(173, 201, 185, 0.6) !important; }
+.mc-day.hm-5 { background: rgba(173, 201, 185, 0.75) !important; }
+.mc-day.hm-6 { background: rgba(173, 201, 185, 0.9) !important; }
+.mc-day.hm-7 { background: #ADC9B9 !important; }
+.mc-day.hm-8 { background: #9EBBAB !important; }
+.mc-day .mc-num { color: #636974; }
+.mc-day .mc-count { color: #636974 !important; }
+
+
+/* ===== Calendar Grid ===== */
+.calendar-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  min-width: 0;
+}
+.calendar {
+  display: grid;
+  grid-template-columns: 42px repeat(7, 1fr);
+  width: 100%;
+  min-width: 0;
+  position: relative;
+}
+
+/* Day Header */
+.day-header {
+  text-align: center;
+  padding: 8px 1px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-bottom: 2px solid #EAEDF2;
+  position: sticky;
+  top: 0;
+  background: #FFFFFF;
+  z-index: 5;
+  min-width: 0;
+}
+.day-header .day-name { color: #636974; font-weight: 700; }
+.day-header .day-date { font-size: 1rem; font-weight: 700; color: #2B2F35; margin-top: 2px; }
+.day-header.weekend .day-name { color: #C88B8B; }
+.day-header.weekend .day-date { color: #C88B8B; }
+
+/* Time gutter */
+.time-gutter {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #636974;
+  text-align: right;
+  padding: 0 6px 0 0;
+  position: relative;
+  height: 80px;
+  min-width: 0;
+  z-index: 3;
+  background: #FFFFFF;
+}
+.time-gutter span {
+  position: absolute;
+  top: 0;
+  right: 6px;
+}
+
+/* Day columns */
+.day-col {
+  position: relative;
+  min-height: 100%;
+  border-left: 1px solid #EAEDF2;
+  min-width: 0;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.day-col:hover { background: #F1F4F7; }
+
+/* Hour line - 横线贯穿整个页面 */
+.hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: #EAEDF2;
+  z-index: 0;
+}
+
+/* Appointment blocks */
+.appt-block {
+  position: absolute;
+  border-radius: 4px;
+  padding: 3px 5px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  cursor: pointer;
+  overflow: hidden;
+  z-index: 1;
+  border: 1px solid transparent;
+  transition: box-shadow 0.15s;
+}
+.appt-block:hover {
+  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+}
+.appt-block .appt-name {
+  font-weight: 600;
+  word-wrap: break-word;
+}
+.appt-block .appt-meta {
+  word-wrap: break-word;
+  opacity: 0.85;
+}
+.appt-block .appt-stats {
+  word-wrap: break-word;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+/* Empty state */
+/* ===== Month Calendar (used in stats modal) ===== */
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.month-grid .mw-head {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #636974;
+  padding: 6px 0;
+}
+.month-grid .mc-day {
+  text-align: center;
+  padding: 8px 4px;
+  border-radius: 8px;
+  background: #F1F4F7;
+  min-height: 60px;
+  position: relative;
+  transition: transform 0.1s;
+}
+.month-grid .mc-day:hover {
+  transform: scale(1.05);
+}
+.month-grid .mc-day .mc-num {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #2B2F35;
+}
+.month-grid .mc-day .mc-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-top: 2px;
+  color: #636974;
+}
+.month-grid .mc-day .mc-wl {
+  font-size: 0.65rem;
+  color: #636974;
+}
+.month-grid .mc-day.today {
+  background: #9FB8C4;
+  border: 1px solid #9FB8C4;
+}
+.month-grid .mc-day.other-month .mc-num {
+  color: #9DA3B0;
+}
+.month-grid .mc-day.has-data {
+  cursor: pointer;
+  background: #F1F4F7;
+}
+.month-grid .mc-day.has-data:hover {
+  background: #EAEDF2;
+}
+.month-summary {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 0.85rem;
+  color: #636974;
+}
+.month-summary .ms-num {
+  font-weight: 700;
+  color: #2B2F35;
+}
+
+/* ===== Empty state ===== */
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: #636974;
+  text-align: center;
+}
+.empty-state .empty-icon {
+  font-size: 3rem;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+.empty-state .empty-text {
+  font-size: 0.95rem;
+}
+
+/* ===== Modal ===== */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.3);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn 0.15s ease;
+}
+.modal-card {
+  background: #FFFFFF;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 400px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px;
+  animation: slideUp 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.modal-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: #2B2F35;
+}
+.form-group {
+  margin-bottom: 12px;
+}
+.form-group label {
+  display: block;
+  font-size: 0.85rem;
+  color: #636974;
+  margin-bottom: 4px;
+}
+.form-group input,
+.form-group textarea,
+.form-group select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #EAEDF2;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.15s;
+  background: #FFFFFF;
+  color: #2B2F35;
+}
+.form-group select {
+  cursor: pointer;
+}
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+  border-color: #9FB8C4;
+}
+.form-group textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+.form-row {
+  display: flex;
+  gap: 8px;
+}
+.form-row .form-group { flex: 1; }
+
+.quick-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.quick-btn {
+  background: #F1F4F7;
+  border: 1px solid #EAEDF2;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: #636974;
+  transition: background 0.15s;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-btn:hover { background: #EAEDF2; }
+
+/* ===== Match Record ===== */
+.match-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.match-row .match-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.match-row .match-group label {
+  font-size: 0.8rem;
+  color: #636974;
+  margin-bottom: 0;
+  white-space: nowrap;
+}
+.match-row input[type="number"] {
+  width: 52px;
+  padding: 6px 8px;
+  border: 1px solid #EAEDF2;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  outline: none;
+  text-align: center;
+  -moz-appearance: textfield;
+  background: #FFFFFF;
+  color: #2B2F35;
+}
+.match-row input[type="number"]::-webkit-inner-spin-button,
+.match-row input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.match-row input[type="number"]:focus { border-color: #9FB8C4; }
+.match-sep {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #636974;
+  padding: 0 2px;
+}
+.match-total {
+  font-size: 0.8rem;
+  color: #636974;
+  margin-left: 4px;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+.modal-actions button {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.modal-actions button:active { opacity: 0.8; }
+.btn-primary { background: #9FB8C4; color: #FFFFFF; }
+.btn-danger { background: #C88B8B; color: #FFFFFF; }
+.btn-secondary { background: #F1F4F7; color: #636974; }
+
+/* ===== Detail View ===== */
+.detail-field {
+  margin-bottom: 10px;
+}
+.detail-field .detail-label {
+  font-size: 0.8rem;
+  color: #636974;
+  margin-bottom: 2px;
+}
+.detail-field .detail-value {
+  font-size: 0.95rem;
+  color: #2B2F35;
+}
+
+/* ===== Date Picker ===== */
+.date-picker-wrap {
+  position: relative;
+  cursor: pointer;
+}
+.date-picker-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid #EAEDF2;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  background: #FFFFFF;
+  user-select: none;
+  color: #2B2F35;
+}
+.date-picker-display:hover { border-color: #9FB8C4; }
+.date-picker-display .dp-arrow { font-size: 0.7rem; color: #636974; margin-left: 4px; }
+.date-picker-calendar {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: #FFFFFF;
+  border: 1px solid #EAEDF2;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  padding: 10px;
+  margin-top: 4px;
+  animation: slideUp 0.15s ease;
+}
+.dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.dp-header .dp-month-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2B2F35;
+}
+.dp-header button {
+  background: #F1F4F7;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: #636974;
+}
+.dp-header button:hover { background: #EAEDF2; }
+.dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 0.7rem;
+  color: #636974;
+  margin-bottom: 4px;
+}
+.dp-weekdays span { padding: 4px 0; }
+.dp-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 1px;
+}
+.dp-day {
+  text-align: center;
+  padding: 6px 0;
+  font-size: 0.8rem;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.1s;
+  color: #2B2F35;
+}
+.dp-day:hover { background: #F1F4F7; }
+.dp-day.selected {
+  background: #9FB8C4;
+  color: #FFFFFF;
+  font-weight: 600;
+}
+.dp-day.today {
+  font-weight: 600;
+  border: 1px solid #9FB8C4;
+}
+.dp-day.other-month { color: #9DA3B0; }
+.dp-day.other-month:hover { background: #F1F4F7; }
+
+/* ===== Utilities ===== */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- Header -->
+  <div class="header" id="header">
+    <div class="header-title">今天上工了吗</div>
+  </div>
+
+  <!-- Calendar -->
+  <div class="calendar-wrapper" id="calendarWrapper">
+    <!-- Week View -->
+    <div class="week-view" id="weekView">
+      <div class="week-label" id="weekLabel">加载中...</div>
+      <div class="calendar" id="calendar"></div>
+    </div>
+
+    <!-- Stats View -->
+    <div class="stats-view hidden" id="statsView">
+      <div class="sv-nav">
+        <button class="nav-btn" id="statsPrevMonth">◀</button>
+        <span class="sv-month-label" id="statsMonthLabel">加载中...</span>
+        <button class="nav-btn" id="statsNextMonth">▶</button>
+      </div>
+      <div class="month-grid" id="statsGrid"></div>
+      <div class="month-summary" id="statsSummary"></div>
+    </div>
+  </div>
+
+  <!-- Empty State (shown when no data) -->
+  <div class="empty-state hidden" id="emptyState">
+    <div class="empty-text">点击空白时段<br>添加你的第一场上工吧</div>
+  </div>
+
+  <!-- Bottom Bar: Nav -->
+  <div class="bottom-bar">
+    <div class="nav-bar">
+      <button class="nav-btn" id="prevWeek">← 上一周</button>
+      <button class="nav-btn today" id="todayBtn">回到本周</button>
+      <button class="nav-btn" id="nextWeek">下一周 →</button>
+      <button class="nav-btn" id="statsBtn">统计</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Container -->
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal-card" id="modalCard">
+    <div class="modal-title" id="modalTitle">添加预约</div>
+    <div id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<script>
+// ===== Data Store =====
+const STORE_KEY = 'jjc_schedule';
+const COLORS_KEY = 'jjc_colors';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch { return []; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+}
+
+function loadColors() {
+  try { return JSON.parse(localStorage.getItem(COLORS_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function saveColors(colors) {
+  localStorage.setItem(COLORS_KEY, JSON.stringify(colors));
+}
+
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ===== Time Constants =====
+const SLOT_HEIGHT = 80; // px per 30min slot
+const START_HOUR = 12;  // 12:00
+const END_HOUR = 25;    // 01:00 next day (25:00)
+const TOTAL_SLOTS = (END_HOUR - START_HOUR) * 2; // 26 slots
+
+// ===== Color Palette =====
+const PALETTE = [
+  '#AABDCD', '#ADC9B9', '#C7BEB2', '#B2B2C6', '#C8B4B7'
+];
+
+function getColorForAppt(appt, colors) {
+  // 每个预约单独分配颜色（按预约ID）
+  const key = appt.id;
+  if (colors[key]) return colors[key];
+  const used = Object.values(colors);
+  const avail = PALETTE.find(c => !used.includes(c));
+  const color = avail || PALETTE[Object.keys(colors).length % PALETTE.length];
+  colors[key] = color;
+  saveColors(colors);
+  return color;
+}
+
+// ===== Date Utilities =====
+function getMonday(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  d.setDate(diff);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function formatDateKey(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatDisplayDate(d) {
+  return `${d.getMonth() + 1}.${d.getDate()}`;
+}
+
+function addDays(date, days) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
+
+function isToday(d) {
+  const t = new Date();
+  return d.getFullYear() === t.getFullYear() &&
+         d.getMonth() === t.getMonth() &&
+         d.getDate() === t.getDate();
+}
+
+// ===== State =====
+let currentMonday = getMonday(new Date());
+let currentMonthDate = new Date();
+let currentView = 'week';
+let appointments = loadData();
+
+// ===== Conflict Detection =====
+// ===== Calendar Rendering =====
+function render() {
+  const weekView = document.getElementById('weekView');
+  const statsView = document.getElementById('statsView');
+
+  if (currentView === 'stats') {
+    weekView.classList.add('hidden');
+    weekView.classList.remove('active');
+    statsView.classList.remove('hidden');
+    statsView.classList.add('active');
+    renderStatsView();
+    return;
+  }
+  statsView.classList.add('hidden');
+  weekView.classList.remove('hidden');
+
+  const calendar = document.getElementById('calendar');
+  const weekLabel = document.getElementById('weekLabel');
+  const emptyState = document.getElementById('emptyState');
+
+  const monday = currentMonday;
+  const sunday = addDays(monday, 6);
+
+  weekLabel.textContent = `${formatDisplayDate(monday)} - ${formatDisplayDate(sunday)}`;
+
+  // Clear calendar
+  calendar.innerHTML = '';
+
+  // --- Day Headers ---
+  // Empty corner cell
+  const corner = document.createElement('div');
+  corner.className = 'day-header';
+  calendar.appendChild(corner);
+
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    days.push(d);
+    const dayKey = formatDateKey(d);
+    const header = document.createElement('div');
+    header.className = 'day-header';
+    if (isToday(d)) header.classList.add('today');
+    if (i >= 5) header.classList.add('weekend');
+    const dayNum = i + 1;
+    header.innerHTML = `<div class="day-name">${DAY_NAMES[i]}</div><div class="day-date">${d.getDate()}</div>`;
+    header.dataset.day = dayKey;
+    calendar.appendChild(header);
+  }
+
+  // --- Time Slots & Day Columns ---
+  for (let slot = 0; slot < TOTAL_SLOTS; slot++) {
+    const hour = START_HOUR + Math.floor(slot / 2);
+    const minute = slot % 2 === 0 ? '00' : '30';
+    const displayHour = hour > 24 ? hour - 24 : hour;
+
+    // Time gutter - 只显示整点时间
+    const gutter = document.createElement('div');
+    gutter.className = 'time-gutter';
+    if (minute === '00') {
+      gutter.innerHTML = `<span>${displayHour}:00</span>`;
+    }
+    calendar.appendChild(gutter);
+
+    // Day columns
+    for (let i = 0; i < 7; i++) {
+      const dayCol = document.createElement('div');
+      dayCol.className = 'day-col';
+      dayCol.dataset.day = formatDateKey(days[i]);
+      dayCol.dataset.slot = `${String(hour).padStart(2, '0')}:${minute}`;
+      calendar.appendChild(dayCol);
+    }
+  }
+
+  // --- Hour Lines (贯穿整个页面) ---
+  const headerEls = calendar.querySelectorAll('.day-header');
+  const headerHeight = headerEls.length > 1 ? headerEls[1].offsetHeight : 44;
+  for (let h = START_HOUR; h <= END_HOUR; h++) {
+    // 每小时一条横线（在整点位置）
+    const slotIndex = (h - START_HOUR) * 2;
+    const topPos = headerHeight + slotIndex * SLOT_HEIGHT;
+    const hourLine = document.createElement('div');
+    hourLine.className = 'hour-line';
+    hourLine.style.top = topPos + 'px';
+    calendar.appendChild(hourLine);
+  }
+
+  // Overlay Appointment Blocks
+  const weekAppts = appointments.filter(a => {
+    const aDate = new Date(a.date);
+    return aDate >= monday && aDate <= sunday;
+  });
+
+  // Group by day for position calculation
+  const apptsByDay = {};
+  weekAppts.forEach(a => {
+    if (!apptsByDay[a.date]) apptsByDay[a.date] = [];
+    apptsByDay[a.date].push(a);
+  });
+
+  weekAppts.forEach(appt => {
+    const startHour = parseInt(appt.startTime.split(':')[0]);
+    const startMin = parseInt(appt.startTime.split(':')[1]);
+    const endHour = parseInt(appt.endTime.split(':')[0]);
+    const endMin = parseInt(appt.endTime.split(':')[1]);
+
+    const startSlot = (startHour - START_HOUR) * 2 + (startMin / 30);
+    const endSlot = (endHour - START_HOUR) * 2 + (endMin / 30);
+    const durationSlots = endSlot - startSlot;
+
+    // Find the first day column for this date to get its rendered position
+    const firstDayCol = calendar.querySelector(`.day-col[data-day="${appt.date}"]`);
+    if (!firstDayCol) return;
+    const calRect = calendar.getBoundingClientRect();
+    const colRect = firstDayCol.getBoundingClientRect();
+
+    const colors = loadColors();
+    const bgColor = getColorForAppt(appt, colors);
+
+    // 构建战绩显示
+    const wins = appt.wins || 0;
+    const losses = appt.losses || 0;
+    const statsHtml = (wins + losses > 0) ? `<div class="appt-stats">${wins}胜${losses}负</div>` : '';
+
+    const block = document.createElement('div');
+    block.className = 'appt-block';
+    block.style.left = (colRect.left - calRect.left + 1) + 'px';
+    block.style.width = (colRect.width - 2) + 'px';
+    block.style.top = (startSlot * SLOT_HEIGHT + headerHeight) + 'px';
+    block.style.height = Math.max(durationSlots * SLOT_HEIGHT - 1, SLOT_HEIGHT - 1) + 'px';
+    block.style.background = bgColor;
+    block.dataset.id = appt.id;
+    // 如果队友为空，不显示队友名称
+    const teammateHtml = appt.teammate && appt.teammate.trim() ? `<div class="appt-name">${escapeHtml(appt.teammate)}</div>` : '';
+    block.innerHTML = `
+      ${teammateHtml}
+      ${appt.loadout ? `<div class="appt-meta">${escapeHtml(appt.loadout)}</div>` : ''}
+      ${statsHtml}
+    `;
+    block.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showDetail(appt.id);
+    });
+
+    calendar.appendChild(block);
+  });
+
+  // --- Click on empty slot ---
+  document.querySelectorAll('.day-col').forEach(col => {
+    col.addEventListener('click', function(e) {
+      // Only trigger if clicking the column background, not an appt block
+      if (e.target.closest('.appt-block')) return;
+      const day = this.dataset.day;
+      const slot = this.dataset.slot;
+      openAddModal(day, slot);
+    });
+  });
+
+  // --- Empty State ---
+  if (weekAppts.length === 0) {
+    emptyState.classList.remove('hidden');
+  } else {
+    emptyState.classList.add('hidden');
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===== Stats View (Page Switch) =====
+function getHeatmapClass(gamesCount) {
+  // 根据对局场次（胜负总和）分级
+  if (gamesCount <= 0) return 'hm-0';
+  if (gamesCount <= 2) return 'hm-1';
+  if (gamesCount <= 4) return 'hm-2';
+  if (gamesCount <= 6) return 'hm-3';
+  if (gamesCount <= 8) return 'hm-4';
+  if (gamesCount <= 10) return 'hm-5';
+  if (gamesCount <= 12) return 'hm-6';
+  if (gamesCount <= 15) return 'hm-7';
+  return 'hm-8';
+}
+
+function renderStatsView() {
+  const year = currentMonthDate.getFullYear();
+  const month = currentMonthDate.getMonth();
+
+  const label = document.getElementById('statsMonthLabel');
+  if (label) label.textContent = `${year}年${month + 1}月`;
+
+  const grid = document.getElementById('statsGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+
+  '日一二三四五六'.split('').forEach(d => {
+    const h = document.createElement('div');
+    h.className = 'mw-head';
+    h.textContent = d;
+    grid.appendChild(h);
+  });
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const daysInPrev = new Date(year, month, 0).getDate();
+  const today = new Date();
+
+  const monthAppts = appointments.filter(a => {
+    const d = new Date(a.date);
+    return d.getFullYear() === year && d.getMonth() === month;
+  });
+  const dayMap = {};
+  monthAppts.forEach(a => {
+    if (!dayMap[a.date]) dayMap[a.date] = { count: 0, wins: 0, losses: 0 };
+    dayMap[a.date].count++;
+    dayMap[a.date].wins += a.wins || 0;
+    dayMap[a.date].losses += a.losses || 0;
+  });
+
+  // Prev month days
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const d = daysInPrev - i;
+    const cell = document.createElement('div');
+    cell.className = 'mc-day other-month hm-0';
+    cell.innerHTML = `<div class="mc-num">${d}</div>`;
+    grid.appendChild(cell);
+  }
+
+  // Current month days
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateObj = new Date(year, month, d);
+    const dateKey = formatDateKey(dateObj);
+    const data = dayMap[dateKey];
+    // 使用对局场次（胜负总和）作为热力图依据，如果没有战绩则用预约数量
+    let gamesCount = data ? (data.wins + data.losses) : 0;
+    // 如果没有战绩数据，但有预约，则用预约数量显示（以便热力图有颜色）
+    const displayCount = gamesCount > 0 ? gamesCount : (data ? data.count : 0);
+    const cell = document.createElement('div');
+    cell.className = `mc-day ${getHeatmapClass(displayCount)}`;
+    if (isToday(dateObj)) cell.classList.add('today');
+    if (data) {
+      let inner = `<div class="mc-num">${d}</div>`;
+      if (displayCount > 0) {
+        inner += `<div class="mc-count">${displayCount}场</div>`;
+      }
+      cell.innerHTML = inner;
+      cell.addEventListener('click', () => {
+        currentMonday = getMonday(dateObj);
+        currentView = 'week';
+        render();
+      });
+    } else {
+      cell.innerHTML = `<div class="mc-num">${d}</div>`;
+    }
+    grid.appendChild(cell);
+  }
+
+  // Next month days
+  const totalCells = firstDay + daysInMonth;
+  const remaining = (7 - (totalCells % 7)) % 7;
+  for (let d = 1; d <= remaining; d++) {
+    const cell = document.createElement('div');
+    cell.className = 'mc-day other-month hm-0';
+    cell.innerHTML = `<div class="mc-num">${d}</div>`;
+    grid.appendChild(cell);
+  }
+
+  // Summary
+  const summary = document.getElementById('statsSummary');
+  if (summary) {
+    const total = monthAppts.length;
+    const mWins = monthAppts.reduce((s, a) => s + (a.wins || 0), 0);
+    const mLosses = monthAppts.reduce((s, a) => s + (a.losses || 0), 0);
+    const mGames = mWins + mLosses;
+    let html = `本月总计: <span class="ms-num">${mGames}</span> 场对局 | 上工 <span class="ms-num">${total}</span> 次`;
+    if (mGames > 0) {
+      const rate = (mWins / mGames * 100).toFixed(1);
+      html += ` | 胜率 <span class="ms-num">${rate}%</span>（${mWins}胜${mLosses}负）`;
+    }
+    summary.innerHTML = html;
+  }
+}
+
+// Navigation: Stats View
+document.getElementById('statsBtn').addEventListener('click', () => {
+  currentView = 'stats';
+  render();
+});
+document.getElementById('statsPrevMonth').addEventListener('click', () => {
+  currentMonthDate.setMonth(currentMonthDate.getMonth() - 1);
+  renderStatsView();
+});
+document.getElementById('statsNextMonth').addEventListener('click', () => {
+  currentMonthDate.setMonth(currentMonthDate.getMonth() + 1);
+  renderStatsView();
+});
+
+// ===== Modal System =====
+function openModal(title, bodyHTML, actionsHTML) {
+  const overlay = document.getElementById('modalOverlay');
+  const titleEl = document.getElementById('modalTitle');
+  const bodyEl = document.getElementById('modalBody');
+  const actionsEl = document.getElementById('modalActions');
+  titleEl.textContent = title;
+  bodyEl.innerHTML = bodyHTML;
+  actionsEl.innerHTML = actionsHTML;
+  overlay.classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+
+// Close modal on overlay click
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Modal actions event delegation
+document.getElementById('modalActions').addEventListener('click', function(e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === 'close') closeModal();
+  else if (action === 'delete') deleteAppt(btn.dataset.id);
+  else if (action === 'edit') editAppt(btn.dataset.id);
+  else if (action === 'save-add') saveAdd();
+  else if (action === 'save-edit') saveEdit();
+});
+
+// ===== Add Modal =====
+let addDate = '';
+let addStartTime = '';
+
+// 生成时间选项（12:00 - 次日01:00）
+function generateTimeOptions(selectedTime) {
+  let options = '';
+  for (let h = 12; h <= 25; h++) {
+    const displayH = h > 24 ? h - 24 : h;
+    for (let m = 0; m <= 30; m += 30) {
+      const timeVal = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      const display = m === 0 ? `${displayH}:00` : `${displayH}:30`;
+      const label = h >= 24 ? `次日${display}` : display;
+      const isSelected = timeVal === selectedTime ? 'selected' : '';
+      options += `<option value="${timeVal}" ${isSelected}>${label}</option>`;
+    }
+  }
+  return options;
+}
+
+function openAddModal(date, startSlot) {
+  addDate = date;
+  addStartTime = startSlot;
+
+  // 结束时间默认 = 开始时间 + 1 小时
+  let defaultEnd = '13:00';
+  if (startSlot) {
+    const [h, m] = startSlot.split(':').map(Number);
+    let eh = h + 1;
+    let em = m;
+    if (eh > 25) eh = 25;
+    if (eh === 25 && em > 0) { eh = 25; em = 0; }
+    defaultEnd = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+  }
+
+  const bodyHTML = `
+    <div class="form-group">
+      <label>日期</label>
+      <div class="date-picker-wrap" id="addDatePicker">
+        <div class="date-picker-display" id="addDateDisplay">
+          <span id="addDateLabel">${date}</span>
+          <span class="dp-arrow">▼</span>
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>开始时间</label>
+        <select id="addStart">
+          ${generateTimeOptions(startSlot || '12:00')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>结束时间</label>
+        <select id="addEnd">
+          ${generateTimeOptions(defaultEnd)}
+        </select>
+      </div>
+    </div>
+    <div style="font-size:0.75rem;color:#999;margin:-8px 0 12px;">时间范围 12:00 ~ 次日 01:00（00:00-01:00 表示次日凌晨）</div>
+    <div class="form-group">
+      <label>队友名称</label>
+      <input type="text" id="addTeammate" placeholder="多个队友用逗号分隔" maxlength="50">
+      <div class="quick-btns" id="addTeammateTags"></div>
+    </div>
+    <div class="form-group">
+      <label>我的配置 / 心法</label>
+      <input type="text" id="addLoadout" placeholder="如：策藏秀" maxlength="30">
+      <div class="quick-btns" id="addLoadoutTags"></div>
+    </div>
+    <div class="form-group">
+      <label>备注</label>
+      <textarea id="addNote" placeholder="可选备注信息" maxlength="100"></textarea>
+    </div>
+    <div class="form-group">
+      <label>战绩速记</label>
+      <div class="match-row">
+        <div class="match-group">
+          <label>胜</label>
+          <input type="number" id="addWins" min="0" value="0" onchange="updateMatchTotal('add')">
+        </div>
+        <span class="match-sep">:</span>
+        <div class="match-group">
+          <label>负</label>
+          <input type="number" id="addLosses" min="0" value="0" onchange="updateMatchTotal('add')">
+        </div>
+        <span class="match-total" id="addMatchTotal">共 0 场</span>
+      </div>
+    </div>
+  `;
+
+  const actionsHTML = `
+    <button class="btn-secondary" data-action="close">取消</button>
+    <button class="btn-primary" data-action="save-add">保存</button>
+  `;
+
+  openModal('添加上工', bodyHTML, actionsHTML);
+  renderTags('add');
+  updateMatchTotal('add');
+
+  // Init date picker
+  initDatePicker('add');
+}
+
+function initDatePicker(prefix) {
+  const wrap = document.getElementById(`${prefix}DatePicker`);
+  const display = document.getElementById(`${prefix}DateDisplay`);
+  // Remove any existing calendar popup
+  const existing = wrap.querySelector('.date-picker-calendar');
+  if (existing) existing.remove();
+
+  display.addEventListener('click', function onClick(e) {
+    e.stopPropagation();
+    // Close other open calendars
+    document.querySelectorAll('.date-picker-calendar').forEach(el => el.remove());
+    renderDatePicker(prefix);
+  });
+}
+
+function renderDatePicker(prefix) {
+  const wrap = document.getElementById(`${prefix}DatePicker`);
+  // Remove existing calendar
+  const existing = wrap.querySelector('.date-picker-calendar');
+  if (existing) { existing.remove(); return; }
+
+  const label = document.getElementById(`${prefix}DateLabel`);
+  let selectedDate = label.textContent;
+  let year, month, day;
+  if (selectedDate) {
+    const parts = selectedDate.split('-');
+    year = parseInt(parts[0]);
+    month = parseInt(parts[1]) - 1;
+    day = parseInt(parts[2]);
+  } else {
+    const now = new Date();
+    year = now.getFullYear();
+    month = now.getMonth();
+    day = now.getDate();
+    selectedDate = formatDateKey(now);
+    label.textContent = selectedDate;
+  }
+
+  const cal = document.createElement('div');
+  cal.className = 'date-picker-calendar';
+  cal.addEventListener('click', e => e.stopPropagation());
+
+  // Header
+  const header = document.createElement('div');
+  header.className = 'dp-header';
+  header.innerHTML = `
+    <button type="button" class="dp-prev">‹</button>
+    <span class="dp-month-label">${year}年${month + 1}月</span>
+    <button type="button" class="dp-next">›</button>
+  `;
+  cal.appendChild(header);
+
+  // Weekdays
+  const wd = document.createElement('div');
+  wd.className = 'dp-weekdays';
+  '日一二三四五六'.split('').forEach(d => {
+    const s = document.createElement('span');
+    s.textContent = d;
+    wd.appendChild(s);
+  });
+  cal.appendChild(wd);
+
+  // Days grid
+  const daysGrid = document.createElement('div');
+  daysGrid.className = 'dp-days';
+  cal.appendChild(daysGrid);
+
+  function renderDays(y, m, selDay) {
+    daysGrid.innerHTML = '';
+    const firstDay = new Date(y, m, 1).getDay();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const daysInPrev = new Date(y, m, 0).getDate();
+    const today = new Date();
+    const todayStr = formatDateKey(today);
+
+    // Previous month days
+    for (let i = firstDay - 1; i >= 0; i--) {
+      const d = daysInPrev - i;
+      const cell = document.createElement('div');
+      cell.className = 'dp-day other-month';
+      cell.textContent = d;
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const py = m === 0 ? y - 1 : y;
+        const pm = m === 0 ? 11 : m - 1;
+        selectDate(prefix, py, pm, d, cal);
+      });
+      daysGrid.appendChild(cell);
+    }
+
+    // Current month days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const cell = document.createElement('div');
+      cell.className = 'dp-day';
+      const dateStr = formatDateKey(new Date(y, m, d));
+      if (d === selDay) cell.classList.add('selected');
+      if (dateStr === todayStr) cell.classList.add('today');
+      cell.textContent = d;
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectDate(prefix, y, m, d, cal);
+      });
+      daysGrid.appendChild(cell);
+    }
+
+    // Next month days
+    const totalCells = firstDay + daysInMonth;
+    const remaining = (7 - (totalCells % 7)) % 7;
+    for (let d = 1; d <= remaining; d++) {
+      const cell = document.createElement('div');
+      cell.className = 'dp-day other-month';
+      cell.textContent = d;
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ny = m === 11 ? y + 1 : y;
+        const nm = m === 11 ? 0 : m + 1;
+        selectDate(prefix, ny, nm, d, cal);
+      });
+      daysGrid.appendChild(cell);
+    }
+  }
+
+  renderDays(year, month, day);
+
+  // Prev/Next navigation
+  header.querySelector('.dp-prev').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nm = month === 0 ? 11 : month - 1;
+    const ny = month === 0 ? year - 1 : year;
+    year = ny; month = nm;
+    header.querySelector('.dp-month-label').textContent = `${year}年${month + 1}月`;
+    renderDays(year, month, day);
+  });
+  header.querySelector('.dp-next').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nm = month === 11 ? 0 : month + 1;
+    const ny = month === 11 ? year + 1 : year;
+    year = ny; month = nm;
+    header.querySelector('.dp-month-label').textContent = `${year}年${month + 1}月`;
+    renderDays(year, month, day);
+  });
+
+  wrap.appendChild(cal);
+
+  // Close on outside click
+  setTimeout(() => {
+    document.addEventListener('click', function closeCal(e) {
+      if (!wrap.contains(e.target)) {
+        const c = wrap.querySelector('.date-picker-calendar');
+        if (c) c.remove();
+        document.removeEventListener('click', closeCal);
+      }
+    });
+  }, 0);
+}
+
+function selectDate(prefix, y, m, d, cal) {
+  const label = document.getElementById(`${prefix}DateLabel`);
+  const dateStr = formatDateKey(new Date(y, m, d));
+  label.textContent = dateStr;
+  cal.remove();
+}
+
+function renderTags(prefix) {
+  // Teammate tags
+  const teamContainer = document.getElementById(`${prefix}TeammateTags`);
+  if (teamContainer) {
+    teamContainer.innerHTML = '';
+    const names = [...new Set(appointments.flatMap(a => {
+      if (!a.teammate) return [];
+      return a.teammate.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    }))];
+    names.slice(0, 5).forEach(name => {
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.textContent = name;
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(`${prefix}Teammate`);
+        const existing = input.value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+        if (!existing.includes(name)) {
+          existing.push(name);
+          input.value = existing.join('，');
+        }
+      });
+      teamContainer.appendChild(btn);
+    });
+  }
+
+  // Loadout tags
+  const loadoutContainer = document.getElementById(`${prefix}LoadoutTags`);
+  if (loadoutContainer) {
+    loadoutContainer.innerHTML = '';
+    const loadouts = [...new Set(appointments.map(a => a.loadout).filter(Boolean))];
+    loadouts.slice(0, 5).forEach(lo => {
+      const btn = document.createElement('button');
+      btn.className = 'quick-btn';
+      btn.textContent = lo;
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        document.getElementById(`${prefix}Loadout`).value = lo;
+      });
+      loadoutContainer.appendChild(btn);
+    });
+  }
+}
+
+function updateMatchTotal(prefix) {
+  const wins = parseInt(document.getElementById(`${prefix}Wins`).value) || 0;
+  const losses = parseInt(document.getElementById(`${prefix}Losses`).value) || 0;
+  const el = document.getElementById(`${prefix}MatchTotal`);
+  if (el) el.textContent = `共 ${wins + losses} 场 ${calcWinRateStr(wins, losses)}`;
+}
+
+function calcWinRateStr(wins, losses) {
+  const total = (wins || 0) + (losses || 0);
+  if (total === 0) return '';
+  const rate = ((wins || 0) / total * 100).toFixed(1);
+  return `（胜率 ${rate}%）`;
+}
+
+function saveAdd() {
+  const date = document.getElementById('addDateLabel').textContent;
+  const start = document.getElementById('addStart').value;
+  const end = document.getElementById('addEnd').value;
+  const teammate = document.getElementById('addTeammate').value.trim();
+  const loadout = document.getElementById('addLoadout').value.trim();
+  const note = document.getElementById('addNote').value.trim();
+  const wins = parseInt(document.getElementById('addWins').value) || 0;
+  const losses = parseInt(document.getElementById('addLosses').value) || 0;
+
+  if (start >= end) {
+    alert('结束时间必须晚于开始时间');
+    return;
+  }
+
+  // 检查时间冲突
+  const dayAppts = appointments.filter(a => a.date === date);
+  const hasConflict = dayAppts.some(a =>
+    a.startTime < end && a.endTime > start
+  );
+  if (hasConflict) {
+    alert('该时间段已有预约，请选择其他时间');
+    return;
+  }
+
+  const newAppt = {
+    id: generateId(),
+    date,
+    startTime: start,
+    endTime: end,
+    teammate,
+    loadout,
+    note,
+    wins,
+    losses,
+    createdAt: new Date().toISOString()
+  };
+
+  appointments.push(newAppt);
+  saveData(appointments);
+  closeModal();
+  render();
+}
+
+// ===== Detail Modal =====
+function showDetail(id) {
+  const appt = appointments.find(a => a.id === id);
+  if (!appt) return;
+
+  const bodyHTML = `
+    <div class="detail-field">
+      <div class="detail-label">日期</div>
+      <div class="detail-value">${appt.date}</div>
+    </div>
+    <div class="detail-field">
+      <div class="detail-label">时间</div>
+      <div class="detail-value">${appt.startTime} - ${appt.endTime}</div>
+    </div>
+    <div class="detail-field">
+      <div class="detail-label">队友</div>
+      <div class="detail-value">${escapeHtml(appt.teammate)}</div>
+    </div>
+    ${appt.loadout ? `
+    <div class="detail-field">
+      <div class="detail-label">我的配置 / 心法</div>
+      <div class="detail-value">${escapeHtml(appt.loadout)}</div>
+    </div>` : ''}
+    ${appt.note ? `
+    <div class="detail-field">
+      <div class="detail-label">备注</div>
+      <div class="detail-value">${escapeHtml(appt.note)}</div>
+    </div>` : ''}
+    <div class="detail-field">
+      <div class="detail-label">战绩</div>
+      <div class="detail-value">${appt.wins || 0} 胜 ${appt.losses || 0} 负（共 ${(appt.wins || 0) + (appt.losses || 0)} 场）${calcWinRateStr(appt.wins, appt.losses)}</div>
+    </div>
+  `;
+
+  const actionsHTML = `
+    <button class="btn-secondary" data-action="close">关闭</button>
+    <button class="btn-primary" data-action="edit" data-id="${id}">编辑</button>
+    <button class="btn-danger" data-action="delete" data-id="${id}">删除</button>
+  `;
+
+  openModal('预约详情', bodyHTML, actionsHTML);
+}
+
+// ===== Edit Modal =====
+let editId = null;
+
+function editAppt(id) {
+  const appt = appointments.find(a => a.id === id);
+  if (!appt) return;
+  editId = id;
+
+  const bodyHTML = `
+    <div class="form-group">
+      <label>日期</label>
+      <div class="date-picker-wrap" id="editDatePicker">
+        <div class="date-picker-display" id="editDateDisplay">
+          <span id="editDateLabel">${appt.date}</span>
+          <span class="dp-arrow">▼</span>
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>开始时间</label>
+        <select id="editStart">
+          ${generateTimeOptions(appt.startTime)}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>结束时间</label>
+        <select id="editEnd">
+          ${generateTimeOptions(appt.endTime)}
+        </select>
+      </div>
+    </div>
+    <div style="font-size:0.75rem;color:#999;margin:-8px 0 12px;">时间范围 12:00 ~ 次日 01:00（00:00-01:00 表示次日凌晨）</div>
+    <div class="form-group">
+      <label>队友名称</label>
+      <input type="text" id="editTeammate" value="${escapeHtml(appt.teammate)}" maxlength="50" placeholder="多个队友用逗号分隔">
+      <div class="quick-btns" id="editTeammateTags"></div>
+    </div>
+    <div class="form-group">
+      <label>我的配置 / 心法</label>
+      <input type="text" id="editLoadout" value="${escapeHtml(appt.loadout || '')}" maxlength="30">
+      <div class="quick-btns" id="editLoadoutTags"></div>
+    </div>
+    <div class="form-group">
+      <label>备注</label>
+      <textarea id="editNote" maxlength="100">${escapeHtml(appt.note || '')}</textarea>
+    </div>
+    <div class="form-group">
+      <label>战绩速记</label>
+      <div class="match-row">
+        <div class="match-group">
+          <label>胜</label>
+          <input type="number" id="editWins" min="0" value="${appt.wins || 0}" onchange="updateMatchTotal('edit')">
+        </div>
+        <span class="match-sep">:</span>
+        <div class="match-group">
+          <label>负</label>
+          <input type="number" id="editLosses" min="0" value="${appt.losses || 0}" onchange="updateMatchTotal('edit')">
+        </div>
+        <span class="match-total" id="editMatchTotal">共 ${(appt.wins || 0) + (appt.losses || 0)} 场</span>
+      </div>
+    </div>
+  `;
+
+  const actionsHTML = `
+    <button class="btn-secondary" data-action="close">取消</button>
+    <button class="btn-primary" data-action="save-edit">保存</button>
+  `;
+
+  openModal('编辑预约', bodyHTML, actionsHTML);
+
+  // Init date picker
+  initDatePicker('edit');
+
+  // Init tags and match total
+  renderTags('edit');
+  updateMatchTotal('edit');
+}
+
+function saveEdit() {
+  const date = document.getElementById('editDateLabel').textContent;
+  const start = document.getElementById('editStart').value;
+  const end = document.getElementById('editEnd').value;
+  const teammate = document.getElementById('editTeammate').value.trim();
+  const loadout = document.getElementById('editLoadout').value.trim();
+  const note = document.getElementById('editNote').value.trim();
+  const wins = parseInt(document.getElementById('editWins').value) || 0;
+  const losses = parseInt(document.getElementById('editLosses').value) || 0;
+
+  if (start >= end) {
+    alert('结束时间必须晚于开始时间');
+    return;
+  }
+
+  // 检查时间冲突（排除当前编辑的预约）
+  const dayAppts = appointments.filter(a => a.date === date && a.id !== editId);
+  const hasConflict = dayAppts.some(a =>
+    a.startTime < end && a.endTime > start
+  );
+  if (hasConflict) {
+    alert('该时间段已有预约，请选择其他时间');
+    return;
+  }
+
+  const idx = appointments.findIndex(a => a.id === editId);
+  if (idx === -1) return;
+
+  appointments[idx] = {
+    ...appointments[idx],
+    startTime: start,
+    endTime: end,
+    teammate,
+    loadout,
+    note,
+    wins,
+    losses
+  };
+
+  saveData(appointments);
+  closeModal();
+  editId = null;
+  render();
+}
+
+// ===== Delete =====
+function deleteAppt(id) {
+  if (!confirm('确定删除此预约吗？')) return;
+  const idx = appointments.findIndex(a => a.id === id);
+  if (idx === -1) return;
+  appointments.splice(idx, 1);
+  saveData(appointments);
+  closeModal();
+  render();
+}
+
+// ===== Navigation =====
+document.getElementById('prevWeek').addEventListener('click', () => {
+  currentMonday = addDays(currentMonday, -7);
+  currentView = 'week';
+  render();
+});
+
+document.getElementById('nextWeek').addEventListener('click', () => {
+  currentMonday = addDays(currentMonday, 7);
+  currentView = 'week';
+  render();
+});
+
+document.getElementById('todayBtn').addEventListener('click', () => {
+  currentMonday = getMonday(new Date());
+  currentView = 'week';
+  render();
+  // 滚动到有时间段的位置（今天12:00的位置）
+  setTimeout(() => {
+    const wrapper = document.getElementById('calendarWrapper');
+    // 默认滚动到今天12:00的位置（START_HOUR对应的slot）
+    const scrollToHour = START_HOUR; // 12:00
+    const scrollTop = scrollToHour * SLOT_HEIGHT;
+    wrapper.scrollTo({ top: scrollTop, behavior: 'smooth' });
+  }, 100);
+});
+
+// ===== Init =====
+render();
+</script>
+</body>
+</html>
